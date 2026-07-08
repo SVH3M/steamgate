@@ -1,0 +1,15 @@
+# PyInstaller build artifacts (rebuild with the command in README.md)
+build/
+dist/
+*.spec
+
+# Python
+__pycache__/
+*.pyc
+
+# Local tooling / OS files
+.claude/
+.DS_Store
+
+# Stale local copy of the project, not part of the repo
+SteamGate/

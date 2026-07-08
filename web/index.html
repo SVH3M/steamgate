@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Steam Gate</title>
+<style>
+  :root {
+    --bg: #FFFFFF; --fg: #000000; --muted: #666666; --line: #E5E5E5;
+    --card: #FAFAFA; --accent: #FFD60A; --radius: 12px;
+  }
+  [data-theme="dark"] {
+    --bg: #000000; --fg: #FFFFFF; --muted: #8A8A8A; --line: #222222;
+    --card: #0D0D0D;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: "Inter", "Segoe UI", -apple-system, sans-serif;
+    font-size: 15px; -webkit-font-smoothing: antialiased;
+    transition: background .25s, color .25s;
+  }
+  /* ---- layout ---- */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 20px 40px; border-bottom: 1px solid var(--line);
+  }
+  .wordmark { font-weight: 700; font-size: 16px; letter-spacing: -.02em; }
+  .wordmark .dot { color: var(--accent); }
+  nav { display: flex; gap: 4px; }
+  nav button {
+    background: none; border: 0; color: var(--muted); font: inherit;
+    font-size: 14px; padding: 8px 14px; border-radius: 8px; cursor: pointer;
+    transition: color .15s, background .15s;
+  }
+  nav button:hover { color: var(--fg); }
+  nav button.active { color: var(--fg); background: var(--card);
+    border: 1px solid var(--line); }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 40px 80px; }
+  .view { display: none; animation: fade .25s ease; }
+  .view.active { display: block; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); }
+                    to { opacity: 1; transform: none; } }
+  /* ---- preview banner ---- */
+  #previewBanner {
+    display: none; background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 10px 16px; font-size: 13px;
+    color: var(--muted); margin-bottom: 28px;
+  }
+  /* ---- gate ---- */
+  .status-row { display: flex; align-items: center; gap: 10px;
+    color: var(--muted); font-size: 13px; text-transform: uppercase;
+    letter-spacing: .08em; margin-bottom: 18px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%;
+    background: var(--fg); }
+  .status-dot.open { background: var(--accent); }
+  h1 { font-size: 44px; letter-spacing: -.03em; line-height: 1.1;
+       font-weight: 700; margin-bottom: 14px; }
+  .sub { color: var(--muted); font-size: 16px; line-height: 1.6;
+         margin-bottom: 36px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 36px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px;
+    padding: 6px 14px; font-size: 13px; color: var(--muted); }
+  .btn {
+    background: var(--fg); color: var(--bg); border: 0;
+    border-radius: 10px; padding: 14px 28px; font: inherit; font-size: 15px;
+    font-weight: 600; cursor: pointer; transition: transform .12s, opacity .15s;
+  }
+  .btn:hover { opacity: .85; } .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn.ghost { background: none; color: var(--muted); font-weight: 500;
+    border: 1px solid var(--line); }
+  .btn.ghost:hover { color: var(--fg); }
+  .btn.accent { background: var(--accent); color: #000; }
+  /* ---- challenge ---- */
+  .meta { display: flex; gap: 8px; align-items: center; margin-bottom: 26px;
+          flex-wrap: wrap; }
+  .tag { font-size: 12px; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--muted); border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 10px; }
+  .tag.xp { border-color: var(--accent); color: var(--fg); font-weight: 600; }
+  #timer { margin-left: auto; color: var(--muted); font-size: 13px;
+    font-variant-numeric: tabular-nums; }
+  pre.prompt {
+    font-family: inherit; font-size: 26px; font-weight: 600;
+    letter-spacing: -.01em; line-height: 1.45; white-space: pre-wrap;
+    margin-bottom: 34px;
+  }
+  pre.prompt.mono { font-family: "SF Mono", Consolas, monospace;
+    font-size: 21px; font-weight: 500; }
+  .answer-row { display: flex; gap: 12px; align-items: center; }
+  input[type=text] {
+    background: var(--bg); border: 1.5px solid var(--line); color: var(--fg);
+    border-radius: 10px; padding: 13px 16px; font: inherit; font-size: 17px;
+    width: 300px; outline: none; transition: border-color .15s;
+  }
+  input[type=text]:focus { border-color: var(--fg); }
+  .feedback { min-height: 24px; margin-top: 16px; font-size: 14px;
+              color: var(--muted); }
+  .feedback.err { color: var(--fg); }
+  .feedback.err::before { content: "× "; }
+  .row-actions { margin-top: 28px; }
+  .textlink { background: none; border: 0; color: var(--muted); font: inherit;
+    font-size: 14px; cursor: pointer; text-decoration: underline;
+    text-underline-offset: 3px; }
+  .textlink:hover { color: var(--fg); }
+  /* ---- leetcode panel ---- */
+  .lc-card { border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 28px; margin-bottom: 24px; background: var(--card); }
+  .lc-title { font-size: 24px; font-weight: 700; letter-spacing: -.02em;
+    margin-bottom: 6px; }
+  .lc-sub { color: var(--muted); font-size: 14px; margin-bottom: 22px; }
+  details { margin-top: 22px; color: var(--muted); font-size: 14px; }
+  details summary { cursor: pointer; }
+  details .answer-row { margin-top: 14px; }
+  /* ---- unlocked ---- */
+  .unlock-check { width: 64px; height: 64px; border-radius: 50%;
+    background: var(--accent); display: flex; align-items: center;
+    justify-content: center; font-size: 30px; color: #000;
+    margin-bottom: 26px; animation: pop .35s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+  .more-card { border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 26px 28px; margin-top: 40px; display: flex; align-items: center;
+    justify-content: space-between; gap: 20px; background: var(--card); }
+  .more-card h3 { font-size: 17px; margin-bottom: 4px; }
+  .more-card p { color: var(--muted); font-size: 14px; }
+  /* ---- dashboard ---- */
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+          margin-bottom: 14px; }
+  .card { border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 22px 24px; background: var(--card); }
+  .card .label { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .card .value { font-size: 32px; font-weight: 700; letter-spacing: -.02em;
+    font-variant-numeric: tabular-nums; }
+  .card .value small { font-size: 15px; color: var(--muted); font-weight: 500; }
+  .bars { display: flex; gap: 10px; align-items: flex-end; height: 120px;
+          margin-top: 18px; }
+  .bar-col { flex: 1; display: flex; flex-direction: column;
+    align-items: center; gap: 8px; height: 100%; justify-content: flex-end; }
+  .bar { width: 100%; background: var(--fg); border-radius: 6px 6px 2px 2px;
+    min-height: 3px; transition: height .4s ease; }
+  .bar.today { background: var(--accent); }
+  .bar-label { font-size: 11px; color: var(--muted); }
+  /* ---- settings ---- */
+  .setting-group { border-bottom: 1px solid var(--line); padding: 30px 0; }
+  .setting-group:first-child { padding-top: 0; }
+  .setting-group h3 { font-size: 15px; margin-bottom: 4px; }
+  .setting-group .hint { color: var(--muted); font-size: 13px;
+    margin-bottom: 18px; }
+  .weights-row { display: flex; gap: 14px; }
+  .weight { flex: 1; }
+  .weight label { display: block; font-size: 13px; color: var(--muted);
+    margin-bottom: 8px; }
+  input[type=number] { width: 100%; background: var(--bg);
+    border: 1.5px solid var(--line); color: var(--fg); border-radius: 10px;
+    padding: 11px 14px; font: inherit; outline: none; }
+  input[type=number]:focus { border-color: var(--fg); }
+  select { background: var(--bg); border: 1.5px solid var(--line);
+    color: var(--fg); border-radius: 10px; padding: 11px 14px; font: inherit;
+    outline: none; }
+  .toggles { display: flex; gap: 8px; flex-wrap: wrap; }
+  .toggle-chip { border: 1.5px solid var(--line); border-radius: 999px;
+    padding: 8px 16px; font-size: 13px; color: var(--muted); cursor: pointer;
+    user-select: none; transition: all .15s; background: none; font: inherit; }
+  .toggle-chip.on { border-color: var(--fg); color: var(--fg);
+    font-weight: 600; }
+  .app-row { display: flex; align-items: center; justify-content: space-between;
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px;
+    margin-bottom: 8px; }
+  .app-row .path { color: var(--muted); font-size: 12px; }
+  .switch-row { display: flex; align-items: center; justify-content: space-between; }
+  .switch { position: relative; width: 42px; height: 24px; background: var(--line);
+    border-radius: 999px; cursor: pointer; transition: background .2s; border: 0; }
+  .switch.on { background: var(--fg); }
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; border-radius: 50%; background: var(--bg);
+    transition: left .2s; }
+  .switch.on::after { left: 21px; }
+  #saveBar { margin-top: 30px; display: flex; align-items: center; gap: 16px; }
+  /* ---- toast ---- */
+  #toast { position: fixed; bottom: 32px; left: 50%;
+    transform: translateX(-50%) translateY(20px); background: var(--fg);
+    color: var(--bg); border-radius: 999px; padding: 12px 24px;
+    font-weight: 600; opacity: 0; pointer-events: none;
+    transition: opacity .25s, transform .25s; }
+  #toast.show { opacity: 1; transform: translateX(-50%); }
+  #toast .xp { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wordmark">Steam Gate<span class="dot">.</span></div>
+  <nav>
+    <button data-view="gate" class="active">Gate</button>
+    <button data-view="dashboard">Dashboard</button>
+    <button data-view="settings">Settings</button>
+  </nav>
+</div>
+
+<main>
+  <div id="previewBanner">Browser preview — the interface is fully interactive,
+    but process blocking, Steam launching and LeetCode verification run only in
+    the installed Windows app.</div>
+
+  <!-- ================= GATE ================= -->
+  <section class="view active" id="view-gate">
+    <div id="gate-idle">
+      <div class="status-row"><span class="status-dot"></span><span>Locked</span></div>
+      <h1>Earn your session.</h1>
+      <p class="sub" id="idleSub">Solve one problem to unlock. Launching a gated
+        app will bring you here automatically.</p>
+      <div class="chips" id="appChips"></div>
+      <button class="btn" id="startBtn">Start challenge</button>
+    </div>
+
+    <div id="gate-challenge" style="display:none">
+      <div class="meta">
+        <span class="tag" id="chKind"></span>
+        <span class="tag" id="chCat"></span>
+        <span class="tag xp" id="chXp"></span>
+        <span id="timer">0:00</span>
+      </div>
+
+      <div id="mathPanel">
+        <pre class="prompt" id="chPrompt"></pre>
+        <div class="answer-row">
+          <input type="text" id="answerInput" placeholder="Your answer" autocomplete="off">
+          <button class="btn" id="submitBtn">Submit</button>
+        </div>
+      </div>
+
+      <div id="lcPanel" style="display:none">
+        <div class="lc-card">
+          <div class="lc-title" id="lcTitle"></div>
+          <div class="lc-sub" id="lcSub"></div>
+          <div class="answer-row">
+            <button class="btn" id="lcOpenBtn">Open problem ↗</button>
+            <button class="btn ghost" id="lcCheckBtn">Verify submission</button>
+          </div>
+          <details id="lcFallback">
+            <summary>Verification not working?</summary>
+            <p style="margin-top:10px">If auto-verification is unavailable, paste
+              the URL of your accepted submission (honor system):</p>
+            <div class="answer-row">
+              <input type="text" id="lcUrlInput" placeholder="https://leetcode.com/problems/…/submissions/…">
+              <button class="btn ghost" id="lcManualBtn">Confirm</button>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <div class="feedback" id="feedback"></div>
+      <div class="row-actions">
+        <button class="textlink" id="rerollBtn">Different problem</button>
+      </div>
+    </div>
+
+    <div id="gate-unlocked" style="display:none">
+      <div class="unlock-check">✓</div>
+      <div class="status-row"><span class="status-dot open"></span><span>Unlocked</span></div>
+      <h1 id="unlockTitle">Steam unlocked.</h1>
+      <p class="sub" id="unlockSub">Enjoy — the gate re-arms when you quit.</p>
+      <div class="more-card" id="moreCard">
+        <div>
+          <h3>One more problem?</h3>
+          <p>Stack a little more learning on top. <b>+40 XP</b></p>
+        </div>
+        <div style="display:flex; gap:10px">
+          <button class="btn accent" id="oneMoreBtn">Solve another</button>
+          <button class="btn ghost" id="laterBtn">Maybe later</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= DASHBOARD ================= -->
+  <section class="view" id="view-dashboard">
+    <h1 style="font-size:32px; margin-bottom:30px">Progress</h1>
+    <div class="grid">
+      <div class="card"><div class="label">Current streak</div>
+        <div class="value" id="stStreak">0 <small>days</small></div></div>
+      <div class="card"><div class="label">Longest streak</div>
+        <div class="value" id="stLongest">0 <small>days</small></div></div>
+      <div class="card"><div class="label">Total XP</div>
+        <div class="value" id="stXp">0</div></div>
+      <div class="card"><div class="label">Productive unlocks</div>
+        <div class="value" id="stUnlocks">0</div></div>
+      <div class="card"><div class="label">Questions solved</div>
+        <div class="value" id="stSolved">0</div></div>
+      <div class="card"><div class="label">Average solve time</div>
+        <div class="value" id="stAvg">0 <small>sec</small></div></div>
+      <div class="card"><div class="label">Math solved</div>
+        <div class="value" id="stMath">0</div></div>
+      <div class="card"><div class="label">LeetCode solved</div>
+        <div class="value" id="stLc">0</div></div>
+      <div class="card"><div class="label">Logic solved</div>
+        <div class="value" id="stLogic">0</div></div>
+    </div>
+    <div class="card">
+      <div class="label">Last 7 days</div>
+      <div class="bars" id="bars"></div>
+    </div>
+  </section>
+
+  <!-- ================= SETTINGS ================= -->
+  <section class="view" id="view-settings">
+    <h1 style="font-size:32px; margin-bottom:10px">Settings</h1>
+
+    <div class="setting-group">
+      <h3>Challenge mix</h3>
+      <div class="hint">Relative odds of each challenge type at the gate.</div>
+      <div class="weights-row">
+        <div class="weight"><label>Math %</label>
+          <input type="number" id="wMath" min="0" max="100"></div>
+        <div class="weight"><label>LeetCode %</label>
+          <input type="number" id="wLc" min="0" max="100"></div>
+        <div class="weight"><label>Logic %</label>
+          <input type="number" id="wLogic" min="0" max="100"></div>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <h3>Math</h3>
+      <div class="hint">Difficulty and categories used for generated problems.</div>
+      <select id="mathDiff" style="margin-bottom:16px">
+        <option value="mixed">Mixed difficulty</option>
+        <option value="easy">Easy · +20 XP</option>
+        <option value="medium">Medium · +40 XP</option>
+        <option value="hard">Hard · +70 XP</option>
+      </select>
+      <div class="toggles" id="mathCats"></div>
+    </div>
+
+    <div class="setting-group">
+      <h3>LeetCode</h3>
+      <div class="hint">Auto-verification checks your public profile for an
+        Accepted submission. Username must have a public profile.</div>
+      <input type="text" id="lcUsername" placeholder="LeetCode username"
+             style="margin-bottom:16px">
+      <div class="hint" style="margin-bottom:8px">Difficulty</div>
+      <div class="toggles" id="lcDiffs" style="margin-bottom:16px"></div>
+      <div class="hint" style="margin-bottom:8px">Topics (none selected = any)</div>
+      <div class="toggles" id="lcTopics"></div>
+    </div>
+
+    <div class="setting-group">
+      <h3>Gated apps</h3>
+      <div class="hint">Apps that require a solved problem before they run.</div>
+      <div id="appsList"></div>
+      <button class="btn ghost" id="addAppBtn" style="margin-top:8px">+ Add app</button>
+    </div>
+
+    <div class="setting-group">
+      <div class="switch-row">
+        <div><h3>Start with Windows</h3>
+          <div class="hint" style="margin:0">Run the gate automatically at login.</div></div>
+        <button class="switch" id="startupSwitch"></button>
+      </div>
+    </div>
+
+    <div class="setting-group">
+      <div class="switch-row">
+        <div><h3>Dark theme</h3>
+          <div class="hint" style="margin:0">Monochrome, either way.</div></div>
+        <button class="switch" id="themeSwitch"></button>
+      </div>
+    </div>
+
+    <div id="saveBar">
+      <button class="btn" id="saveBtn">Save settings</button>
+      <span class="feedback" id="saveMsg" style="margin:0"></span>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* =============================== helpers =============================== */
+const $ = id => document.getElementById(id);
+const MATH_CATS = [["arithmetic","Arithmetic"],["algebra","Algebra"],
+  ["geometry","Geometry"],["calculus","Calculus"],["linear_algebra","Linear algebra"]];
+const LC_DIFFS = [["EASY","Easy · +80"],["MEDIUM","Medium · +150"],["HARD","Hard · +300"]];
+const LC_TOPICS = ["array","string","hash-table","two-pointers","sliding-window",
+  "stack","linked-list","tree","binary-tree","graph","breadth-first-search",
+  "depth-first-search","dynamic-programming","greedy","binary-search",
+  "heap-priority-queue","math","backtracking"];
+
+function toast(html) {
+  const t = $("toast"); t.innerHTML = html; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 2600);
+}
+
+/* ============================ mock backend ============================= */
+/* Lets you preview and interact with the full UI in a normal browser.     */
+function makeMockApi() {
+  const solves = [];
+  let cur = null;
+  const settings = {
+    weights: {math:70, leetcode:20, logic:10},
+    math_difficulty: "mixed",
+    math_categories: MATH_CATS.map(c => c[0]),
+    lc_username: "", lc_difficulty: ["EASY","MEDIUM"], lc_topics: [],
+    apps: [{name:"Steam", path:"C:\\Program Files (x86)\\Steam\\steam.exe", exe:"steam.exe"}],
+    theme: "light", run_on_startup: true, exit_grace_seconds: 30,
+  };
+  const R = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+  function gen() {
+    const pool = [
+      () => { const a=R(2,6),b=R(1,6),c=R(1,6),k=R(1,3);
+        return {kind:"math",category:"calculus",difficulty:"medium",xp:40,mono:true,
+          prompt:`f(x) = ${a}x³ + ${b}x² + ${c}x\n\nFind f'(${k}).`,
+          ans:3*a*k*k+2*b*k+c}; },
+      () => { const a=R(2,12),b=R(2,12),c=R(2,12);
+        return {kind:"math",category:"arithmetic",difficulty:"easy",xp:20,
+          prompt:`${a} + ${b} × ${c} = ?`, ans:a+b*c}; },
+      () => { const n=R(8,20);
+        return {kind:"logic",category:"logic",difficulty:"hard",xp:90,
+          prompt:`${n} people each shake hands with every other person once.\nHow many handshakes?`,
+          ans:n*(n-1)/2}; },
+    ];
+    return pool[R(0,pool.length-1)]();
+  }
+  function stats() {
+    const xp = solves.reduce((s,x)=>s+x.xp,0);
+    return {total_xp:xp, total_unlocks:solves.filter(s=>!s.bonus).length,
+      questions_solved:solves.length,
+      math_solved:solves.filter(s=>s.kind==="math").length,
+      leetcode_solved:0, logic_solved:solves.filter(s=>s.kind==="logic").length,
+      avg_solve_seconds: solves.length? Math.round(solves.reduce((s,x)=>s+x.secs,0)/solves.length):0,
+      current_streak: solves.length?1:0, longest_streak: solves.length?1:0,
+      last7: ["Thu","Fri","Sat","Sun","Mon","Tue","Wed"].map((d,i)=>
+        ({day:d, count: i===6? solves.length : 0}))};
+  }
+  return {
+    get_state: async () => ({locked:true, intercepted:null, settings, stats:stats()}),
+    get_challenge: async (bonus=false) => {
+      cur = {...gen(), bonus, t0: Date.now()};
+      return {kind:cur.kind, category:cur.category, difficulty:cur.difficulty,
+              prompt:cur.prompt, xp: bonus?40:cur.xp, bonus};
+    },
+    submit_answer: async (a) => {
+      const v = parseFloat(String(a).includes("/")
+        ? a.split("/")[0]/a.split("/")[1] : a);
+      if (Math.abs(v - cur.ans) < 1e-6) {
+        const secs = Math.round((Date.now()-cur.t0)/1000);
+        const xp = cur.bonus?40:cur.xp;
+        solves.push({kind:cur.kind, xp, secs, bonus:cur.bonus});
+        return {correct:true, xp, seconds:secs, stats:stats()};
+      }
+      return {correct:false, message:"Not quite — try again."};
+    },
+    skip_challenge: async () => api.get_challenge(cur ? cur.bonus : false),
+    open_leetcode: async () => true,
+    check_leetcode: async () => ({status:"error",
+      message:"LeetCode verification runs only in the installed app."}),
+    manual_verify: async () => ({correct:false,
+      message:"Available only in the installed app."}),
+    save_settings: async (s) => (Object.assign(settings, s), settings),
+    browse_exe: async () => null,
+    lock_now: async () => true,
+  };
+}
+
+/* =============================== app ================================== */
+let api = null, state = null, challenge = null;
+let timerH = null, lcPollH = null;
+
+function setView(name) {
+  document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+  $("view-" + name).classList.add("active");
+  document.querySelectorAll("nav button").forEach(b =>
+    b.classList.toggle("active", b.dataset.view === name));
+  if (name === "dashboard") renderStats(state.stats);
+}
+document.querySelectorAll("nav button").forEach(b =>
+  b.addEventListener("click", () => setView(b.dataset.view)));
+
+function gateMode(mode) {  // idle | challenge | unlocked
+  $("gate-idle").style.display = mode === "idle" ? "" : "none";
+  $("gate-challenge").style.display = mode === "challenge" ? "" : "none";
+  $("gate-unlocked").style.display = mode === "unlocked" ? "" : "none";
+  if (mode !== "challenge") stopTimer();
+}
+
+/* ---- timer ---- */
+function startTimer() {
+  stopTimer();
+  const t0 = Date.now();
+  timerH = setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    $("timer").textContent = `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`;
+  }, 1000);
+  $("timer").textContent = "0:00";
+}
+function stopTimer() { clearInterval(timerH); clearInterval(lcPollH); }
+
+/* ---- challenge flow ---- */
+const LABEL = {math:"Math", logic:"Logic", leetcode:"LeetCode",
+  arithmetic:"Arithmetic", algebra:"Algebra", geometry:"Geometry",
+  calculus:"Calculus", linear_algebra:"Linear algebra"};
+
+async function startChallenge(bonus=false) {
+  challenge = await api.get_challenge(bonus);
+  gateMode("challenge");
+  $("feedback").textContent = ""; $("feedback").className = "feedback";
+  $("chKind").textContent = (bonus ? "Bonus · " : "") + LABEL[challenge.kind];
+  $("chXp").textContent = "+" + challenge.xp + " XP";
+  startTimer();
+
+  if (challenge.kind === "leetcode") {
+    $("mathPanel").style.display = "none";
+    $("lcPanel").style.display = "";
+    $("chCat").textContent = challenge.difficulty;
+    $("lcTitle").textContent = challenge.title;
+    $("lcSub").textContent = challenge.difficulty + " · opens in your browser · " +
+      (challenge.username_set
+        ? "auto-verified via your LeetCode profile"
+        : "set your username in Settings for auto-verification");
+    $("lcUrlInput").value = "";
+    $("lcFallback").open = false;
+  } else {
+    $("mathPanel").style.display = "";
+    $("lcPanel").style.display = "none";
+    $("chCat").textContent =
+      (LABEL[challenge.category] || challenge.category) + " · " + challenge.difficulty;
+    const pre = $("chPrompt");
+    pre.textContent = challenge.prompt;
+    pre.classList.toggle("mono",
+      ["calculus","linear_algebra"].includes(challenge.category));
+    $("answerInput").value = "";
+    $("answerInput").focus();
+  }
+}
+
+function onSolved(res) {
+  stopTimer();
+  toast(`Solved in ${res.seconds}s · <span class="xp">+${res.xp} XP</span>`);
+  state.stats = res.stats;
+  if (challenge.bonus) {
+    $("moreCard").querySelector("h3").textContent = "Another one?";
+    gateMode("unlocked");
+  } else {
+    $("unlockTitle").textContent =
+      (state.intercepted || appName()) + " unlocked.";
+    gateMode("unlocked");
+  }
+}
+function appName() {
+  const a = (state.settings.apps || [])[0];
+  return a ? a.name : "Steam";
+}
+
+$("startBtn").addEventListener("click", () => startChallenge(false));
+$("rerollBtn").addEventListener("click", () => startChallenge(challenge && challenge.bonus));
+$("submitBtn").addEventListener("click", submit);
+$("answerInput").addEventListener("keydown", e => { if (e.key === "Enter") submit(); });
+
+async function submit() {
+  const res = await api.submit_answer($("answerInput").value);
+  if (res.correct) onSolved(res);
+  else { $("feedback").textContent = res.message; $("feedback").className = "feedback err"; }
+}
+
+/* ---- leetcode ---- */
+$("lcOpenBtn").addEventListener("click", async () => {
+  await api.open_leetcode();
+  if (!window.pywebview) window.open(challenge.url, "_blank");
+  $("feedback").className = "feedback";
+  $("feedback").textContent = "Waiting for an Accepted submission… auto-checking every 20s.";
+  clearInterval(lcPollH);
+  lcPollH = setInterval(checkLc, 20000);
+});
+$("lcCheckBtn").addEventListener("click", checkLc);
+$("lcManualBtn").addEventListener("click", async () => {
+  const res = await api.manual_verify($("lcUrlInput").value);
+  if (res.correct) onSolved(res);
+  else { $("feedback").textContent = res.message; $("feedback").className = "feedback err"; }
+});
+
+async function checkLc() {
+  const res = await api.check_leetcode();
+  if (res.status === "accepted") { clearInterval(lcPollH); onSolved(res); }
+  else {
+    $("feedback").textContent = res.message;
+    $("feedback").className = "feedback" + (res.status === "error" ? " err" : "");
+    if (res.status === "error") $("lcFallback").open = true;
+  }
+}
+
+/* ---- unlocked / one more ---- */
+$("oneMoreBtn").addEventListener("click", () => startChallenge(true));
+$("laterBtn").addEventListener("click", () => gateMode("unlocked"));
+
+/* ---- dashboard ---- */
+function renderStats(st) {
+  $("stStreak").innerHTML = st.current_streak + " <small>days</small>";
+  $("stLongest").innerHTML = st.longest_streak + " <small>days</small>";
+  $("stXp").textContent = st.total_xp.toLocaleString();
+  $("stUnlocks").textContent = st.total_unlocks;
+  $("stSolved").textContent = st.questions_solved;
+  $("stAvg").innerHTML = st.avg_solve_seconds + " <small>sec</small>";
+  $("stMath").textContent = st.math_solved;
+  $("stLc").textContent = st.leetcode_solved;
+  $("stLogic").textContent = st.logic_solved;
+  const max = Math.max(1, ...st.last7.map(d => d.count));
+  $("bars").innerHTML = st.last7.map((d, i) => `
+    <div class="bar-col">
+      <div class="bar ${i === 6 ? "today" : ""}"
+           style="height:${Math.max(3, d.count / max * 100)}%"
+           title="${d.count}"></div>
+      <div class="bar-label">${d.day}</div>
+    </div>`).join("");
+}
+
+/* ---- settings ---- */
+function chipToggles(el, items, selected, single=false) {
+  el.innerHTML = "";
+  items.forEach(it => {
+    const [val, label] = Array.isArray(it) ? it : [it, it];
+    const b = document.createElement("button");
+    b.className = "toggle-chip" + (selected.includes(val) ? " on" : "");
+    b.textContent = label; b.dataset.val = val;
+    b.addEventListener("click", () => b.classList.toggle("on"));
+    el.appendChild(b);
+  });
+}
+const chipsOn = el => [...el.querySelectorAll(".toggle-chip.on")].map(b => b.dataset.val);
+
+function renderSettings(s) {
+  $("wMath").value = s.weights.math; $("wLc").value = s.weights.leetcode;
+  $("wLogic").value = s.weights.logic;
+  $("mathDiff").value = s.math_difficulty;
+  chipToggles($("mathCats"), MATH_CATS, s.math_categories);
+  $("lcUsername").value = s.lc_username || "";
+  chipToggles($("lcDiffs"), LC_DIFFS, s.lc_difficulty);
+  chipToggles($("lcTopics"), LC_TOPICS, s.lc_topics);
+  $("startupSwitch").classList.toggle("on", !!s.run_on_startup);
+  $("themeSwitch").classList.toggle("on", s.theme === "dark");
+  renderApps(s.apps);
+  applyTheme(s.theme);
+}
+function renderApps(apps) {
+  $("appsList").innerHTML = "";
+  (apps || []).forEach((a, i) => {
+    const row = document.createElement("div");
+    row.className = "app-row";
+    row.innerHTML = `<div><div>${a.name}</div><div class="path">${a.path}</div></div>`;
+    const rm = document.createElement("button");
+    rm.className = "textlink"; rm.textContent = "Remove";
+    rm.addEventListener("click", () => {
+      state.settings.apps.splice(i, 1); renderApps(state.settings.apps);
+    });
+    row.appendChild(rm);
+    $("appsList").appendChild(row);
+  });
+  $("appChips").innerHTML = (apps || []).map(a =>
+    `<span class="chip">${a.name}</span>`).join("");
+}
+$("addAppBtn").addEventListener("click", async () => {
+  const app = await api.browse_exe();
+  if (app) { state.settings.apps.push(app); renderApps(state.settings.apps); }
+  else if (!window.pywebview) toast("File picker works in the installed app");
+});
+$("startupSwitch").addEventListener("click", e => e.target.classList.toggle("on"));
+$("themeSwitch").addEventListener("click", e => {
+  e.target.classList.toggle("on");
+  applyTheme(e.target.classList.contains("on") ? "dark" : "light");
+});
+function applyTheme(t) { document.documentElement.dataset.theme = t; }
+
+$("saveBtn").addEventListener("click", async () => {
+  const s = state.settings;
+  s.weights = {math: +$("wMath").value || 0, leetcode: +$("wLc").value || 0,
+               logic: +$("wLogic").value || 0};
+  s.math_difficulty = $("mathDiff").value;
+  s.math_categories = chipsOn($("mathCats"));
+  s.lc_username = $("lcUsername").value.trim();
+  s.lc_difficulty = chipsOn($("lcDiffs"));
+  s.lc_topics = chipsOn($("lcTopics"));
+  s.run_on_startup = $("startupSwitch").classList.contains("on");
+  s.theme = $("themeSwitch").classList.contains("on") ? "dark" : "light";
+  state.settings = await api.save_settings(s);
+  $("saveMsg").textContent = "Saved.";
+  setTimeout(() => $("saveMsg").textContent = "", 2000);
+});
+
+/* ---- state polling: watchdog interceptions & re-lock ---- */
+async function poll() {
+  try {
+    const st = await api.get_state();
+    const wasLocked = state ? state.locked : true;
+    state = {...st, intercepted: st.intercepted || (state && state.intercepted)};
+    if (st.intercepted) {
+      state.intercepted = st.intercepted;
+      setView("gate");
+      $("idleSub").textContent = st.intercepted +
+        " was blocked. Solve one problem to launch it.";
+      if ($("gate-challenge").style.display === "none") startChallenge(false);
+    } else if (st.locked && !wasLocked) {
+      gateMode("idle");
+      $("idleSub").textContent = "Session over. Solve one problem to unlock again.";
+    }
+  } catch (e) { /* backend briefly busy */ }
+}
+
+/* ---- boot ---- */
+async function boot() {
+  if (window.pywebview) { api = window.pywebview.api; }
+  else { api = makeMockApi(); $("previewBanner").style.display = "block"; }
+  state = await api.get_state();
+  renderSettings(state.settings);
+  renderStats(state.stats);
+  gateMode("idle");
+  setInterval(poll, 3000);
+}
+let booted = false;
+function bootOnce() { if (!booted) { booted = true; boot(); } }
+if (window.pywebview) bootOnce();
+else {
+  window.addEventListener("pywebviewready", bootOnce, {once: true});
+  // plain-browser preview: pywebviewready never fires
+  setTimeout(() => { if (!window.pywebview) bootOnce(); }, 400);
+}
+</script>
+</body>
+</html>
